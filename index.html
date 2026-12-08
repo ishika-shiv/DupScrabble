@@ -37,7 +37,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:5px 6px;b
 th{color:var(--mut);font-weight:600;font-size:12px}.sc{overflow-x:auto}
 td button{padding:2px 8px;font-size:12px}
 textarea{width:100%;height:150px;font:12px monospace}
-.hide{display:none}
+.hide{display:none!important}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:5;padding:16px}.timer{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}.timer.warn{color:var(--bad)}body:not(.ismod) .modonly{display:none!important}body.ismod .plonly{display:none!important}</style></head><body><main>
 <div class="top"><div><h1>Duplicate Scrabble</h1><div class="mut" id="hd"></div></div>
 <div class="tabs"><button id="tab0" class="on" onclick="tab(0)">Play</button><button id="tab1" onclick="tab(1)">Standings &amp; log</button><button id="ng" class="modonly" onclick="newGame()">Reset game</button><button onclick="signOut()">Switch user</button></div></div>
@@ -85,7 +85,7 @@ const idx=(r,c)=>r*15+c,KM="dup.me3";
 let S=null,ME=null,es=null,recv=0,armed=false;
 const msg=(t,c)=>{$("msg").textContent=t||"";$("msg").className=c||"mut"};
 const je=t=>{$("je").textContent=t};
-async function act(a,x){try{const r=await fetch("/act",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({a,name:ME&&ME.name,pin:ME&&ME.pin},x||{}))});return await r.json()}catch(e){return{ok:false,msg:"Network problem. Try again."}}}
+async function act(a,x){try{const r=await fetch("/act",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({a,name:ME&&ME.name,pin:ME&&ME.pin},x||{}))});return await r.json()}catch(e){return{ok:false,msg:"Network problem. Try again."}}
 async function submitMove(){const r=await act("submit",{word:$("w").value,from:$("f").value,to:$("t").value});msg(r.msg,!r.ok||r.warn?"bad":"ok")}
 const revealBtn=()=>act("reveal"),nextTurn=()=>act("next"),restartTimer=()=>act("restart");
 async function newGame(){const b=$("ng");if(!armed){armed=true;b.textContent="Click again to confirm reset";b.classList.add("p");setTimeout(()=>{armed=false;b.textContent="Reset game";b.classList.remove("p")},4000);return}
