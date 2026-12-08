@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Duplicate Scrabble</title>
+<meta name="claude:search" content="A duplicate Scrabble game manager. Everyone gets the same rack each turn, enters a word with from/to coordinates, and the app scores it on a 15×15 board with standard premium squares, validates against a CSW24 word list you load, plays the top-scoring word onto the board, and keeps standings over 15 turns. Similar to a classroom Scrabble scoresheet.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f4ef;--fg:#1d1d1b;--card:#fff;--mut:#6b6a65;--bd:#d9d5ca;--acc:#1f6f4a;--bad:#b3261e;--in:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171715;--fg:#ecebe6;--card:#232321;--mut:#a09e95;--bd:#3d3c38;--acc:#4cc38a;--bad:#ff8a80;--in:#1a1a18}}
+:root[data-theme="dark"]{--bg:#171715;--fg:#ecebe6;--card:#232321;--mut:#a09e95;--bd:#3d3c38;--acc:#4cc38a;--bad:#ff8a80;--in:#1a1a18}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:14px}
+h1{font-size:20px;margin:0 0 2px}h2{font-size:14px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.tabs button{margin-right:6px}
+button,select,input,textarea{font:inherit;color:var(--fg);background:var(--in);border:1px solid var(--bd);border-radius:8px;padding:7px 10px}
+button{cursor:pointer;background:var(--card)}button.p{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+button.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.b{display:grid;grid-template-columns:16px repeat(15,1fr);gap:1px;max-width:640px;font-size:clamp(8px,1.6vw,12px)}
+.b i{font-style:normal;text-align:center;color:var(--mut);font-size:10px;line-height:1.6}
+.c{aspect-ratio:1;background:#cfe7d4;color:#234;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.72em;border-radius:2px;position:relative}
+.TW{background:#e4572e;color:#fff}.DW{background:#f2a7a7}.TL{background:#3a86c8;color:#fff}.DL{background:#a9d4f2}
+.t{position:absolute;inset:0;background:#f2d9a4;color:#3b2a0a;display:flex;align-items:center;justify-content:center;font-size:1.5em;font-weight:700;border-radius:2px}
+.t sub{font-size:.45em;position:absolute;right:2px;bottom:1px;font-weight:600}
+.t.prov{outline:2px solid #e8590c;outline-offset:-2px;background:#ffe0b0}.t.bl{color:#2b6cb0}
+.rack{display:flex;gap:6px;flex-wrap:wrap}
+.rack .t{position:relative;width:46px;height:46px;font-size:24px;inset:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.row>*{flex:1;min-width:90px}
+input[type=text]{text-transform:uppercase}
+.mut{color:var(--mut);font-size:13px}.bad{color:var(--bad)}.ok{color:var(--acc)}
+.best{font-size:30px;font-weight:800;letter-spacing:.04em}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:5px 6px;border-bottom:1px solid var(--bd);text-align:left}
+th{color:var(--mut);font-weight:600;font-size:12px}.sc{overflow-x:auto}
+td button{padding:2px 8px;font-size:12px}
+textarea{width:100%;height:150px;font:12px monospace}
+.hide{display:none}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:5;padding:16px}.timer{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}.timer.warn{color:var(--bad)}body:not(.ismod) .modonly{display:none!important}body.ismod .plonly{display:none!important}</style></head><body><main>
+<div class="top"><div><h1>Duplicate Scrabble</h1><div class="mut" id="hd"></div></div>
+<div class="tabs"><button id="tab0" class="on" onclick="tab(0)">Play</button><button id="tab1" onclick="tab(1)">Standings &amp; log</button><button id="ng" class="modonly" onclick="newGame()">Reset game</button><button onclick="signOut()">Switch user</button></div></div>
+
+<div id="v0"><div class="grid">
+<div><div class="card"><h2>Board — master plays</h2><div id="board"></div>
+<div class="mut" style="margin-top:6px">Orange outline = current best play (placed when the turn is closed). Blue letters are blanks.</div></div></div>
+<div>
+<div class="card"><h2>Rack for this turn (same for everyone)</h2><div class="rack" id="rack"></div><div class="mut" id="rinfo" style="margin-top:6px"></div></div>
+<div class="card plonly"><h2>Your move</h2>
+<div class="mut" id="me" style="margin-bottom:8px"></div>
+<div class="row"><input type="text" id="w" placeholder="Word" autocomplete="off"><input type="text" id="f" placeholder="From (e.g. H8)" autocomplete="off"><input type="text" id="t" placeholder="To (e.g. H12)" autocomplete="off"></div>
+<button class="p" id="go" onclick="submitMove()">Submit word</button> <span id="msg" class="mut"></span>
+<div class="mut" style="margin-top:6px">Column letter A–O, then row 1–15. Letters already on the board are included in the word and the span. Missing letters use blanks automatically.</div></div>
+<div class="card"><h2>Participant view</h2><div class="modonly" style="margin-bottom:10px"><div class="mut">Time left to reveal the word</div><div class="timer" id="tm">3:00</div><button onclick="restartTimer()">Restart timer</button></div><div class="mut" id="bl">Highest scoring word</div><div class="best" id="best">—</div>
+<div class="sc"><table id="subs"></table></div>
+<div class="modonly" style="margin-top:10px"><button class="p" id="close" onclick="revealBtn()">Reveal highest scoring word</button> <button id="nxt" onclick="nextTurn()">Next turn</button></div></div>
+<details class="card modonly"><summary>Setup</summary><div style="margin-top:8px">
+<div class="mut">CSW24 is built in on the server.</div><div style="margin-top:10px"><b>Players</b> <span class="mut" id="pc"></span><div class="mut">One name per line, 1 to 30 players. Participants pick from this list when they join.</div><textarea id="pl" style="height:120px"></textarea><div class="row" style="margin-top:6px;align-items:center"><button id="psave" onclick="savePlayers()" style="flex:0 0 auto">Save players</button><span class="mut" id="pm"></span></div></div>
+<div class="row" style="margin-top:8px;align-items:center"><label>Min vowels &amp; consonants per rack <select id="minv" onchange="act('minv',{v:+this.value})"><option>1</option><option>2</option><option>3</option></select></label>
+<label><input type="checkbox" id="hide" onchange="act('hide',{v:this.checked})"> Hide players’ own scores until reveal</label></div>
+</div></details>
+</div></div></div>
+
+<div id="v1" class="hide">
+<div class="card"><h2>Standings</h2><div class="sc"><table id="stand"></table></div></div>
+<div class="card"><h2>Master plays by turn</h2><div class="sc"><table id="mast"></table></div></div>
+<div class="card"><h2>Submission log (same columns as your sheet’s first tab)</h2>
+<textarea id="tsv" readonly></textarea><div style="margin-top:6px"><button onclick="copyTsv()">Copy to clipboard</button> <span class="mut" id="cm">Paste into Student Submissions Log at A3.</span></div></div>
+</div>
+
+<div id="join" class="ov hide"><div class="card" style="max-width:380px;width:100%"><h2>Join the game</h2><div class="row"><select id="jn"><option value="">Select your name…</option></select></div><button class="p" onclick="joinP()">Join as player</button><hr style="border:0;border-top:1px solid var(--bd);margin:14px 0"><div class="mut" style="margin-bottom:6px">Running the game?</div><div class="row"><input type="password" id="pin" placeholder="Moderator PIN"></div><button onclick="joinM()">I’m the moderator</button> <span id="je" class="bad"></span></div></div>
+<script>
+const $=id=>document.getElementById(id);
+let NAMES=[],lastNames="";
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+function fillNames(l){NAMES=l;const sel=$("jn"),cur=sel.value;sel.innerHTML='<option value="">Select your name…</option>';l.forEach(n=>{const o=document.createElement("option");o.value=o.textContent=n;sel.appendChild(o)});sel.value=cur}
+function loadNames(){fetch("/names").then(r=>r.json()).then(l=>{if(JSON.stringify(l)!==JSON.stringify(NAMES))fillNames(l)}).catch(()=>{})}
+async function savePlayers(){const r=await act("players",{names:$("pl").value.split(/\r?\n/)});$("pm").textContent=r.msg||""}
+const DIST={A:9,B:2,C:2,D:4,E:12,F:2,G:3,H:2,I:9,J:1,K:1,L:4,M:2,N:6,O:8,P:2,Q:1,R:6,S:4,T:6,U:4,V:2,W:2,X:1,Y:2,Z:1,"?":2};
+const VAL={A:1,B:3,C:3,D:2,E:1,F:4,G:2,H:4,I:1,J:8,K:5,L:1,M:3,N:1,O:1,P:3,Q:10,R:1,S:1,T:1,U:1,V:4,W:4,X:8,Y:4,Z:10,"?":0};
+const PREM={};
+[["TW","0,0 0,7 0,14 7,0 7,14 14,0 14,7 14,14"],["DW","1,1 2,2 3,3 4,4 1,13 2,12 3,11 4,10 10,4 11,3 12,2 13,1 10,10 11,11 12,12 13,13 7,7"],["TL","1,5 1,9 5,1 5,5 5,9 5,13 9,1 9,5 9,9 9,13 13,5 13,9"],["DL","0,3 0,11 2,6 2,8 3,0 3,7 3,14 6,2 6,6 6,8 6,12 7,3 7,11 8,2 8,6 8,8 8,12 11,0 11,7 11,14 12,6 12,8 14,3 14,11"]].forEach(([t,s])=>s.split(" ").forEach(p=>{const[r,c]=p.split(",");PREM[r*15+ +c]=t}));
+const idx=(r,c)=>r*15+c,KM="dup.me3";
+let S=null,ME=null,es=null,recv=0,armed=false;
+const msg=(t,c)=>{$("msg").textContent=t||"";$("msg").className=c||"mut"};
+const je=t=>{$("je").textContent=t};
+async function act(a,x){try{const r=await fetch("/act",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({a,name:ME&&ME.name,pin:ME&&ME.pin},x||{}))});return await r.json()}catch(e){return{ok:false,msg:"Network problem. Try again."}}}
+async function submitMove(){const r=await act("submit",{word:$("w").value,from:$("f").value,to:$("t").value});msg(r.msg,!r.ok||r.warn?"bad":"ok")}
+const revealBtn=()=>act("reveal"),nextTurn=()=>act("next"),restartTimer=()=>act("restart");
+async function newGame(){const b=$("ng");if(!armed){armed=true;b.textContent="Click again to confirm reset";b.classList.add("p");setTimeout(()=>{armed=false;b.textContent="Reset game";b.classList.remove("p")},4000);return}
+ armed=false;b.textContent="Reset game";b.classList.remove("p");await act("reset");["w","f","t"].forEach(i=>$(i).value="");tab(0);msg("Game reset.","ok")}
+function connect(){if(es)es.close();if(!ME)return;
+ es=new EventSource("/events?"+(ME.role==="mod"?"role=mod&pin="+encodeURIComponent(ME.pin):"name="+encodeURIComponent(ME.name)));
+ es.onmessage=e=>{S=JSON.parse(e.data);recv=Date.now();render()};
+ es.addEventListener("denied",()=>{es.close();ME=null;try{localStorage.removeItem(KM)}catch(e){}je("Wrong moderator PIN.");render()});
+ es.onerror=()=>{if($("hd"))$("hd").textContent="Reconnecting…"}}
+function joinP(){const n=$("jn").value;if(!n)return je("Pick your name.");ME={role:"player",name:n};try{localStorage.setItem(KM,JSON.stringify(ME))}catch(e){}je("");connect();render()}
+function joinM(){const p=$("pin").value.trim();if(!p)return je("Enter the moderator PIN.");ME={role:"mod",pin:p};try{localStorage.setItem(KM,JSON.stringify(ME))}catch(e){}je("");connect();render()}
+function signOut(){if(es)es.close();ME=null;S=null;try{localStorage.removeItem(KM)}catch(e){}render()}
+const tile=(ch,b,x)=>'<b class="t '+(b?"bl ":"")+(x||"")+'">'+(ch==="?"?"":ch)+"<sub>"+(b?0:VAL[ch])+"</sub></b>";
+function tab(i){[0,1].forEach(k=>{$("v"+k).classList.toggle("hide",k!==i);$("tab"+k).classList.toggle("on",k===i)})}
+function copyTsv(){const ta=$("tsv");ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}$("cm").textContent=ok?"Copied.":"Press Ctrl/Cmd+C to copy the selected text."}
+function render(){
+ $("join").classList.toggle("hide",!!ME);
+ if(!ME||!S){if(ME)$("hd").textContent="Connecting…";return}
+ const mod=ME.role==="mod",rev=S.phase==="rev";
+ if(JSON.stringify(S.names)!==JSON.stringify(NAMES))fillNames(S.names);
+ if(!mod&&!S.names.includes(ME.name)){signOut();je("Your name is no longer on the player list. Please rejoin.");return}
+ const ns=JSON.stringify(S.names);if(mod&&ns!==lastNames&&document.activeElement!==$("pl")){$("pl").value=S.names.join("\n");lastNames=ns}
+ $("pc").textContent="("+S.names.length+" players)";$("pl").disabled=S.locked;$("psave").disabled=S.locked;
+ if(S.locked)$("pm").textContent="Locked after the first reveal. Reset the game to change players.";else if($("pm").textContent.startsWith("Locked"))$("pm").textContent="";
+ document.body.classList.toggle("ismod",mod);
+ $("hd").textContent=(S.over?"Game complete":"Turn "+S.turn+" of "+S.max+" · "+S.bag+" tiles in bag"+(rev?" · word revealed":""))+" · "+(mod?"Moderator · online ("+S.online.length+"/"+NAMES.length+"): "+(S.online.join(", ")||"none"):ME.name);
+ $("me").textContent=mod?"":"Playing as "+ME.name;
+ $("minv").value=S.minV;$("hide").checked=S.hide;
+ const prov={};if(rev&&S.best)S.best.pl.forEach(p=>prov[idx(p.r,p.c)]=p);
+ let h="<i></i>";for(let c=0;c<15;c++)h+="<i>"+String.fromCharCode(65+c)+"</i>";
+ for(let r=0;r<15;r++){h+="<i>"+(r+1)+"</i>";for(let c=0;c<15;c++){const k=idx(r,c),x=S.board[k]||prov[k],p=PREM[k];
+  h+='<div class="c '+(p||"")+'">'+(x?tile(x.ch,x.b,prov[k]&&!S.board[k]?"prov":""):(k===112?"★":p||""))+"</div>"}}
+ $("board").innerHTML='<div class="b">'+h+"</div>";
+ $("rack").innerHTML=S.rack.map(t=>tile(t,t==="?")).join("")||'<span class="mut">—</span>';
+ $("rinfo").textContent=S.refresh?"Rack was auto-refreshed "+S.refresh+"× to meet the vowel/consonant minimum.":"";
+ $("best").textContent=!(mod||rev)?"Hidden until the moderator reveals it":!S.best?"—":S.best.word+" · "+S.best.pts+" pts";
+ $("bl").textContent=mod&&!rev?"Best word so far (moderator only)":"Highest scoring word";
+ let t="<tr><th>Name</th><th>Word</th><th>Score</th></tr>";
+ S.rows.forEach(x=>{const sc=S.hide&&!mod&&!rev?"submitted":x.eff>0?x.eff:'<span class="bad">0 (invalid'+(x.bad.length?": "+x.bad.join(", "):"")+")</span>";t+="<tr><td>"+esc(x.n)+"</td><td>"+x.word+"</td><td>"+sc+"</td></tr>"});
+ $("subs").innerHTML=S.rows.length?t:'<tr><td class="mut">'+(mod||rev?"No submissions yet this turn.":"You have not submitted a word this turn.")+"</td></tr>";
+ $("go").disabled=S.over||rev;$("close").disabled=S.over||rev;$("nxt").disabled=S.over||!rev;
+ const tot=S.masters.reduce((s,m)=>s+m.score,0);
+ const st=NAMES.map(n=>{const rows=S.log.filter(l=>l.name===n);return{n,mv:rows.length,bg:rows.filter(l=>l.bingo).length,pts:rows.reduce((s,l)=>s+l.total,0)}}).sort((a,b)=>b.pts-a.pts);
+ $("stand").innerHTML="<tr><th>Rank</th><th>Name</th><th>Moves</th><th>Bingos</th><th>Score</th><th>% of master ("+tot+")</th></tr>"+st.map((x,i)=>"<tr><td>"+(i+1)+"</td><td>"+esc(x.n)+"</td><td>"+x.mv+"</td><td>"+x.bg+"</td><td>"+x.pts+"</td><td>"+(tot?Math.round(100*x.pts/tot)+"%":"—")+"</td></tr>").join("");
+ $("mast").innerHTML="<tr><th>Turn</th><th>Rack</th><th>Master play</th><th>Coordinates</th><th>Score</th></tr>"+S.masters.map(m=>"<tr><td>"+m.turn+"</td><td>"+m.rack+"</td><td>"+m.word+"</td><td>"+m.coords+"</td><td>"+m.score+"</td></tr>").join("");
+ $("tsv").value=S.log.map(l=>[l.id,l.name,l.turn,l.rack,l.word,l.coords,l.tile,l.bingo,l.total,l.status,l.note].join("\t")).join("\n")}
+setInterval(()=>{if(!S||!ME||ME.role!=="mod")return;const el=$("tm");if(S.over||S.phase==="rev"){el.textContent="—";el.className="timer";return}
+ const s=Math.max(0,Math.ceil(S.left-(Date.now()-recv)/1000));el.textContent=s?Math.floor(s/60)+":"+String(s%60).padStart(2,"0"):"0:00 · reveal now";el.className="timer"+(s<=30?" warn":"")},500);
+(()=>{loadNames();setInterval(()=>{if(!ME)loadNames()},4000);
+ try{ME=JSON.parse(localStorage.getItem(KM))}catch(e){ME=null}render();connect()})();
+</script></main></body></html>
