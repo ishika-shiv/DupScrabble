@@ -38,7 +38,7 @@ th{color:var(--mut);font-weight:600;font-size:12px}.sc{overflow-x:auto}
 td button{padding:2px 8px;font-size:12px}
 textarea{width:100%;height:150px;font:12px monospace}
 .hide{display:none!important}
-.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:5;padding:16px}.timer{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}.timer.warn{color:var(--bad)}body:not(.ismod) .modonly{display:none!important}body.ismod .plonly{display:none!important}</style></head><body><main>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:5;padding:16px}.timer{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}.timer.warn{color:var(--bad)}body:not(.ismod) .modonly{display:none!important}body.ismod:not(.plays) .plonly{display:none!important}</style></head><body><main>
 <div class="top"><div><h1>Duplicate Scrabble</h1><div class="mut" id="hd"></div></div>
 <div class="tabs"><button id="tab0" class="on" onclick="tab(0)">Play</button><button id="tab1" onclick="tab(1)">Standings &amp; log</button><button id="ng" class="modonly" onclick="newGame()">Reset game</button><button onclick="signOut()">Switch user</button></div></div>
 
@@ -69,13 +69,37 @@ textarea{width:100%;height:150px;font:12px monospace}
 <textarea id="tsv" readonly></textarea><div style="margin-top:6px"><button onclick="copyTsv()">Copy to clipboard</button> <span class="mut" id="cm">Paste into Student Submissions Log at A3.</span></div></div>
 </div>
 
-<div id="join" class="ov hide"><div class="card" style="max-width:380px;width:100%"><h2>Join the game</h2><div class="row"><select id="jn"><option value="">Select your name…</option></select></div><button class="p" onclick="joinP()">Join as player</button><hr style="border:0;border-top:1px solid var(--bd);margin:14px 0"><div class="mut" style="margin-bottom:6px">Running the game?</div><div class="row"><input type="password" id="pin" placeholder="Moderator PIN"></div><button onclick="joinM()">I’m the moderator</button> <span id="je" class="bad"></span></div></div>
+<div id="setup" class="ov hide"><div class="card" style="max-width:470px;width:100%;max-height:92vh;overflow:auto"><h2>Set up the game</h2>
+<div class="mut" style="margin-bottom:8px">Moderator: enter your PIN, the number of players and their names. Players: the moderator is setting up; this page switches to the join screen by itself.</div>
+<div class="row"><input type="password" id="spin" placeholder="Moderator PIN"></div>
+<div class="row" style="align-items:center"><label>How many players? <input type="number" id="scount" min="1" max="30" value="8" style="width:80px" oninput="buildNames()"></label></div>
+<div id="snames"></div>
+<div class="row" style="align-items:center"><label>Will you, the moderator, also play?<br><select id="splay" onchange="syncMe()"><option value="no">No, I only run the game</option><option value="yes">Yes, I also play</option></select></label></div>
+<div class="row hide" id="swho"><label>Which player are you?<br><select id="sme"></select></label></div>
+<div class="mut hide" id="swarn">As moderator you can see everyone's words before the reveal, so submit yours first.</div>
+<button class="p" onclick="startGame()" style="margin-top:8px">Start game</button> <span id="se" class="bad"></span></div></div>
+<div id="join" class="ov hide"><div class="card" style="max-width:380px;width:100%"><h2>Join the game</h2><div class="row"><select id="jn"><option value="">Select your name…</option></select></div><button class="p" onclick="joinP()">Join as player</button><hr style="border:0;border-top:1px solid var(--bd);margin:14px 0"><div class="mut" style="margin-bottom:6px">Moderator login</div><div class="row"><input type="password" id="pin" placeholder="Moderator PIN"></div><div class="row"><select id="mp"><option value="">— not playing —</option></select></div><button onclick="joinM()">I’m the moderator</button> <span id="je" class="bad"></span></div></div>
 <script>
 const $=id=>document.getElementById(id);
 let NAMES=[],lastNames="";
 const esc=s=>String(s).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-function fillNames(l){NAMES=l;const sel=$("jn"),cur=sel.value;sel.innerHTML='<option value="">Select your name…</option>';l.forEach(n=>{const o=document.createElement("option");o.value=o.textContent=n;sel.appendChild(o)});sel.value=cur}
-function loadNames(){fetch("/names").then(r=>r.json()).then(l=>{if(JSON.stringify(l)!==JSON.stringify(NAMES))fillNames(l)}).catch(()=>{})}
+function fillNames(l){NAMES=l;[["jn","Select your name…"],["mp","— not playing —"]].forEach(([id,ph])=>{const sel=$(id),cur=sel.value;sel.innerHTML="";const o0=document.createElement("option");o0.value="";o0.textContent=ph;sel.appendChild(o0);l.forEach(n=>{const o=document.createElement("option");o.value=o.textContent=n;sel.appendChild(o)});sel.value=cur})}
+let CONF=null;
+function loadNames(){fetch("/names").then(r=>r.json()).then(d=>{if(Array.isArray(d)){$("hd").textContent="Server is out of date: upload the new server.js to GitHub.";return}CONF=!!d.configured;if(JSON.stringify(d.names)!==JSON.stringify(NAMES))fillNames(d.names);render()}).catch(()=>{$("hd").textContent="Cannot reach the game server."})}
+const clean=n=>String(n).replace(/[\u0000-\u001f<>&"]/g,"").replace(/\s+/g," ").trim().slice(0,30);
+function buildNames(){const k=Math.max(1,Math.min(30,Math.round(+$("scount").value)||1)),box=$("snames"),old=[...box.querySelectorAll("input")].map(i=>i.value);box.innerHTML="";
+ for(let i=0;i<k;i++){const inp=document.createElement("input");inp.type="text";inp.className="sn";inp.placeholder="Player "+(i+1)+" name";inp.style.cssText="text-transform:none;margin-bottom:6px;width:100%";inp.value=old[i]||"";inp.oninput=syncMe;box.appendChild(inp)}
+ syncMe()}
+function syncMe(){const yes=$("splay").value==="yes";$("swho").classList.toggle("hide",!yes);$("swarn").classList.toggle("hide",!yes);const sel=$("sme"),cur=sel.value;sel.innerHTML="";
+ [...document.querySelectorAll("#snames input")].forEach((inp,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=clean(inp.value)||"Player "+(i+1);sel.appendChild(o)});if(cur&&sel.querySelector('option[value="'+cur+'"]'))sel.value=cur}
+async function startGame(){const pin=$("spin").value.trim(),se=t=>{$("se").textContent=t};
+ if(!pin)return se("Enter the moderator PIN.");
+ const names=[...document.querySelectorAll("#snames input")].map((inp,i)=>clean(inp.value)||"Player "+(i+1));
+ if(new Set(names.map(n=>n.toLowerCase())).size!==names.length)return se("Each player needs a different name.");
+ const r=await act("players",{pin,names});if(!r.ok)return se(r.msg||"Could not start.");
+ ME={role:"mod",pin,name:$("splay").value==="yes"?names[+$("sme").value]:null};try{localStorage.setItem(KM,JSON.stringify(ME))}catch(e){}
+ se("");CONF=true;connect();render()}
+window.addEventListener("error",e=>{const h=$("hd");if(h)h.textContent="Page error: "+e.message});
 async function savePlayers(){const r=await act("players",{names:$("pl").value.split(/\r?\n/)});$("pm").textContent=r.msg||""}
 const DIST={A:9,B:2,C:2,D:4,E:12,F:2,G:3,H:2,I:9,J:1,K:1,L:4,M:2,N:6,O:8,P:2,Q:1,R:6,S:4,T:6,U:4,V:2,W:2,X:1,Y:2,Z:1,"?":2};
 const VAL={A:1,B:3,C:3,D:2,E:1,F:4,G:2,H:4,I:1,J:8,K:5,L:1,M:3,N:1,O:1,P:3,Q:10,R:1,S:1,T:1,U:1,V:4,W:4,X:8,Y:4,Z:10,"?":0};
@@ -85,7 +109,7 @@ const idx=(r,c)=>r*15+c,KM="dup.me3";
 let S=null,ME=null,es=null,recv=0,armed=false;
 const msg=(t,c)=>{$("msg").textContent=t||"";$("msg").className=c||"mut"};
 const je=t=>{$("je").textContent=t};
-async function act(a,x){try{const r=await fetch("/act",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({a,name:ME&&ME.name,pin:ME&&ME.pin},x||{}))});return await r.json()}catch(e){return{ok:false,msg:"Network problem. Try again."}}
+async function act(a,x){try{const r=await fetch("/act",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({a,name:ME&&ME.name,pin:ME&&ME.pin},x||{}))});return await r.json()}catch(e){return{ok:false,msg:"Network problem. Try again."}}}
 async function submitMove(){const r=await act("submit",{word:$("w").value,from:$("f").value,to:$("t").value});msg(r.msg,!r.ok||r.warn?"bad":"ok")}
 const revealBtn=()=>act("reveal"),nextTurn=()=>act("next"),restartTimer=()=>act("restart");
 async function newGame(){const b=$("ng");if(!armed){armed=true;b.textContent="Click again to confirm reset";b.classList.add("p");setTimeout(()=>{armed=false;b.textContent="Reset game";b.classList.remove("p")},4000);return}
@@ -96,23 +120,26 @@ function connect(){if(es)es.close();if(!ME)return;
  es.addEventListener("denied",()=>{es.close();ME=null;try{localStorage.removeItem(KM)}catch(e){}je("Wrong moderator PIN.");render()});
  es.onerror=()=>{if($("hd"))$("hd").textContent="Reconnecting…"}}
 function joinP(){const n=$("jn").value;if(!n)return je("Pick your name.");ME={role:"player",name:n};try{localStorage.setItem(KM,JSON.stringify(ME))}catch(e){}je("");connect();render()}
-function joinM(){const p=$("pin").value.trim();if(!p)return je("Enter the moderator PIN.");ME={role:"mod",pin:p};try{localStorage.setItem(KM,JSON.stringify(ME))}catch(e){}je("");connect();render()}
+function joinM(){const p=$("pin").value.trim();if(!p)return je("Enter the moderator PIN.");ME={role:"mod",pin:p,name:$("mp").value||null};try{localStorage.setItem(KM,JSON.stringify(ME))}catch(e){}je("");connect();render()}
 function signOut(){if(es)es.close();ME=null;S=null;try{localStorage.removeItem(KM)}catch(e){}render()}
 const tile=(ch,b,x)=>'<b class="t '+(b?"bl ":"")+(x||"")+'">'+(ch==="?"?"":ch)+"<sub>"+(b?0:VAL[ch])+"</sub></b>";
 function tab(i){[0,1].forEach(k=>{$("v"+k).classList.toggle("hide",k!==i);$("tab"+k).classList.toggle("on",k===i)})}
 function copyTsv(){const ta=$("tsv");ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}$("cm").textContent=ok?"Copied.":"Press Ctrl/Cmd+C to copy the selected text."}
 function render(){
- $("join").classList.toggle("hide",!!ME);
- if(!ME||!S){if(ME)$("hd").textContent="Connecting…";return}
+ const needSetup=!ME&&CONF===false;
+ $("setup").classList.toggle("hide",!needSetup);$("join").classList.toggle("hide",!!ME||needSetup||CONF===null);
+ if(!ME||!S){$("hd").textContent=(ME||CONF===null)?"Connecting…":"";return}
  const mod=ME.role==="mod",rev=S.phase==="rev";
+ if(!S.names){$("hd").textContent="Server is out of date: upload the new server.js to GitHub.";return}
  if(JSON.stringify(S.names)!==JSON.stringify(NAMES))fillNames(S.names);
- if(!mod&&!S.names.includes(ME.name)){signOut();je("Your name is no longer on the player list. Please rejoin.");return}
+ if(ME.name&&!S.names.includes(ME.name)){if(mod)ME.name=null;else{signOut();je("Your name is no longer on the player list. Please rejoin.");return}}
+ document.body.classList.toggle("plays",!!ME.name);
  const ns=JSON.stringify(S.names);if(mod&&ns!==lastNames&&document.activeElement!==$("pl")){$("pl").value=S.names.join("\n");lastNames=ns}
  $("pc").textContent="("+S.names.length+" players)";$("pl").disabled=S.locked;$("psave").disabled=S.locked;
  if(S.locked)$("pm").textContent="Locked after the first reveal. Reset the game to change players.";else if($("pm").textContent.startsWith("Locked"))$("pm").textContent="";
  document.body.classList.toggle("ismod",mod);
- $("hd").textContent=(S.over?"Game complete":"Turn "+S.turn+" of "+S.max+" · "+S.bag+" tiles in bag"+(rev?" · word revealed":""))+" · "+(mod?"Moderator · online ("+S.online.length+"/"+NAMES.length+"): "+(S.online.join(", ")||"none"):ME.name);
- $("me").textContent=mod?"":"Playing as "+ME.name;
+ $("hd").textContent=(S.over?"Game complete":"Turn "+S.turn+" of "+S.max+" · "+S.bag+" tiles in bag"+(rev?" · word revealed":""))+" · "+(mod?"Moderator"+(ME.name?" and player "+ME.name:"")+" · online ("+S.online.length+"/"+NAMES.length+"): "+(S.online.join(", ")||"none"):ME.name);
+ $("me").textContent=ME.name?"Playing as "+ME.name:"";
  $("minv").value=S.minV;$("hide").checked=S.hide;
  const prov={};if(rev&&S.best)S.best.pl.forEach(p=>prov[idx(p.r,p.c)]=p);
  let h="<i></i>";for(let c=0;c<15;c++)h+="<i>"+String.fromCharCode(65+c)+"</i>";
@@ -134,6 +161,6 @@ function render(){
  $("tsv").value=S.log.map(l=>[l.id,l.name,l.turn,l.rack,l.word,l.coords,l.tile,l.bingo,l.total,l.status,l.note].join("\t")).join("\n")}
 setInterval(()=>{if(!S||!ME||ME.role!=="mod")return;const el=$("tm");if(S.over||S.phase==="rev"){el.textContent="—";el.className="timer";return}
  const s=Math.max(0,Math.ceil(S.left-(Date.now()-recv)/1000));el.textContent=s?Math.floor(s/60)+":"+String(s%60).padStart(2,"0"):"0:00 · reveal now";el.className="timer"+(s<=30?" warn":"")},500);
-(()=>{loadNames();setInterval(()=>{if(!ME)loadNames()},4000);
+(()=>{buildNames();loadNames();setInterval(()=>{if(!ME)loadNames()},4000);
  try{ME=JSON.parse(localStorage.getItem(KM))}catch(e){ME=null}render();connect()})();
 </script></main></body></html>

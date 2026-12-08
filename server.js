@@ -73,13 +73,13 @@ function nextTurn(){
  if(S.turn>S.max||(!S.bag.length&&!S.leave.length)){S.over=true;S.rack=[]}else dealRack();
  save();render();msg("")}
 
-const _fresh=fresh;fresh=function(m){const old=S&&S.names;_fresh(m);S.names=old&&old.length?old:DEFAULT_NAMES.slice();NAMES=S.names};
+const _fresh=fresh;fresh=function(m){const old=S&&S.names,oc=S&&S.configured;_fresh(m);S.names=old&&old.length?old:DEFAULT_NAMES.slice();S.configured=!!oc;NAMES=S.names};
 try{S=JSON.parse(fs.readFileSync(FILE,"utf8"));if(!S||!S.board)throw 0;if(!S.names||!S.names.length)S.names=DEFAULT_NAMES.slice();NAMES=S.names}catch(e){S=undefined;fresh();persist()}
 const clients=new Set();
 function view(c,R){const mod=c.mod,rev=S.phase==="rev",b=R.best;
  const rows=R.L.filter(x=>mod||rev||x.n===c.name).map(x=>({n:x.n,word:x.res.word,eff:x.eff,bad:x.res.bad||[]}));
  const v={turn:S.turn,max:S.max,phase:S.phase,over:S.over,bag:S.bag.length,rack:S.rack,board:S.board,minV:S.minV,hide:S.hide,refresh:S.refresh,rows,
-  best:b&&(mod||rev)?{word:b.res.word,pts:b.eff,pl:b.res.pl,name:b.n}:null,masters:S.masters,log:S.log,names:NAMES,locked:S.log.length>0};
+  best:b&&(mod||rev)?{word:b.res.word,pts:b.eff,pl:b.res.pl,name:b.n}:null,masters:S.masters,log:S.log,names:NAMES,locked:S.log.length>0,configured:!!S.configured};
  if(mod){v.left=Math.max(0,180-(Date.now()-S.tStart)/1000);v.online=[...new Set([...clients].filter(x=>!x.mod&&x.name).map(x=>x.name))]}
  return v}
 function broadcast(){const R=ranked();for(const c of clients)c.res.write("data: "+JSON.stringify(view(c,R))+"\n\n")}
@@ -100,6 +100,7 @@ function act(b){
  else if(b.a==="next"){if(!S.over&&S.phase==="rev")nextTurn()}
  else if(b.a==="restart"){S.tStart=Date.now()}
  else if(b.a==="reset"){fresh()}
+ else if(b.a==="newgame"){fresh();S.configured=false}
  else if(b.a==="minv"){S.minV=[1,2,3].includes(+b.v)?+b.v:1}
  else if(b.a==="hide"){S.hide=!!b.v}
  else if(b.a==="players"){
@@ -107,7 +108,7 @@ function act(b){
   const seen=new Set(),list=[];
   for(let n of Array.isArray(b.names)?b.names:[]){n=String(n).replace(/[\u0000-\u001f<>&"]/g,"").replace(/\s+/g," ").trim().slice(0,30);if(n&&!seen.has(n.toLowerCase())){seen.add(n.toLowerCase());list.push(n)}}
   if(!list.length||list.length>30)return{ok:false,msg:"Enter between 1 and 30 unique names."};
-  S.names=NAMES=list;S.subs={};persist();return{ok:true,msg:"Saved "+list.length+" players."}}
+  S.names=NAMES=list;S.subs={};S.configured=true;persist();return{ok:true,msg:"Saved "+list.length+" players.",names:list}}
  persist();return{ok:true,msg:""}}
 const send=(res,code,type,body)=>{res.writeHead(code,{"Content-Type":type,"Cache-Control":"no-cache"});res.end(body)};
 http.createServer((req,res)=>{
@@ -121,7 +122,7 @@ http.createServer((req,res)=>{
   let d="";req.on("data",x=>{d+=x;if(d.length>1e5)req.destroy()});
   req.on("end",()=>{let b;try{b=JSON.parse(d)}catch(e){return send(res,400,"application/json",'{"ok":false,"msg":"Bad request"}')}
    const r=act(b);send(res,200,"application/json",JSON.stringify(r));broadcast()})}
- else if(u.pathname==="/names")send(res,200,"application/json",JSON.stringify(NAMES));
+ else if(u.pathname==="/names")send(res,200,"application/json",JSON.stringify({names:NAMES,configured:!!S.configured}));
  else if(u.pathname==="/health")send(res,200,"text/plain","ok");
  else send(res,200,"text/html; charset=utf-8",fs.readFileSync(path.join(__dirname,"index.html")));
 }).listen(PORT,"0.0.0.0",()=>console.log("Duplicate Scrabble running on port "+PORT));
