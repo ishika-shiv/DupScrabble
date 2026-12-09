@@ -38,25 +38,30 @@ th{color:var(--mut);font-weight:600;font-size:12px}.sc{overflow-x:auto}
 td button{padding:2px 8px;font-size:12px}
 textarea{width:100%;height:150px;font:12px monospace}
 .hide{display:none!important}
-.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:5;padding:16px}.timer{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}.timer.warn{color:var(--bad)}body:not(.ismod) .modonly{display:none!important}body.ismod:not(.plays) .plonly{display:none!important}</style></head><body><main>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:5;padding:16px}.timer{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}.timer.warn{color:var(--bad)}body:not(.ismod) .modonly{display:none!important}body.ismod:not(.plays) .plonly{display:none!important}.b{position:relative}body.plays .c:hover{outline:2px solid rgba(31,111,74,.7);outline-offset:-2px;cursor:pointer}.arr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:1.5em;color:#e8590c;pointer-events:none;font-weight:800}.t.mine{outline:2px dashed #2b6cb0;outline-offset:-2px;background:#dbeafe}.t.used{opacity:.3}.tip{position:absolute;z-index:4;background:#1d1d1b;color:#fff;padding:4px 9px;border-radius:7px;font-size:13px;white-space:nowrap;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}</style></head><body><main>
 <div class="top"><div><h1>Duplicate Scrabble</h1><div class="mut" id="hd"></div></div>
-<div class="tabs"><button id="tab0" class="on" onclick="tab(0)">Play</button><button id="tab1" onclick="tab(1)">Standings &amp; log</button><button id="ng" class="modonly" onclick="newGame()">Reset game</button><button onclick="signOut()">Switch user</button></div></div>
+<div class="tabs"><button id="tab0" class="on" onclick="tab(0)">Play</button><button id="tab1" onclick="tab(1)">Standings &amp; log</button><button id="ng" class="modonly" onclick="newGame()">Restart game</button><button id="nw" class="modonly" onclick="newPlayers()">Start new game</button><button class="modonly" onclick="signOut()">Switch user</button></div></div>
 
 <div id="v0"><div class="grid">
 <div><div class="card"><h2>Board — master plays</h2><div id="board"></div>
-<div class="mut" style="margin-top:6px">Orange outline = current best play (placed when the turn is closed). Blue letters are blanks.</div></div></div>
+<div class="mut" style="margin-top:6px">Click a square to set the start; click it again to flip across/down; then type or tap your tiles. Dashed blue = your placement, orange = best play after the reveal. Blue letters are blanks.</div></div></div>
 <div>
-<div class="card"><h2>Rack for this turn (same for everyone)</h2><div class="rack" id="rack"></div><div class="mut" id="rinfo" style="margin-top:6px"></div></div>
+<div class="card"><h2>Rack for this turn (same for everyone)</h2><div class="rack" id="rack"></div><div class="mut" id="rinfo" style="margin-top:6px"></div>
+<div class="plonly" style="margin-top:8px"><button onclick="undoT()">⌫ Undo</button> <button onclick="clearP()">Clear</button></div>
+<div id="bp" class="hide" style="margin-top:8px"><div class="mut">Blank tile: choose its letter</div><div id="bpl"></div></div>
+<div class="mut plonly" id="hint" style="margin-top:6px"></div></div>
 <div class="card plonly"><h2>Your move</h2>
 <div class="mut" id="me" style="margin-bottom:8px"></div>
-<div class="row"><input type="text" id="w" placeholder="Word" autocomplete="off"><input type="text" id="f" placeholder="From (e.g. H8)" autocomplete="off"><input type="text" id="t" placeholder="To (e.g. H12)" autocomplete="off"></div>
-<button class="p" id="go" onclick="submitMove()">Submit word</button> <span id="msg" class="mut"></span>
-<div class="mut" style="margin-top:6px">Column letter A–O, then row 1–15. Letters already on the board are included in the word and the span. Missing letters use blanks automatically.</div></div>
+<div style="display:none"><input type="text" id="w"><input type="text" id="f"><input type="text" id="t"></div>
+<div id="sumv" style="font-size:18px;font-weight:700;margin-bottom:8px">Click a square on the board to start.</div>
+<button class="p" id="go" onclick="askSubmit()">Submit word (Enter)</button> <span id="msg" class="mut"></span>
+<div class="mut" style="margin-top:6px">Place your word on the board, then press Enter or this button. You will be asked to confirm before it is recorded. You can replace your word until the moderator reveals.</div></div>
 <div class="card"><h2>Participant view</h2><div class="modonly" style="margin-bottom:10px"><div class="mut">Time left to reveal the word</div><div class="timer" id="tm">3:00</div><button onclick="restartTimer()">Restart timer</button></div><div class="mut" id="bl">Highest scoring word</div><div class="best" id="best">—</div>
 <div class="sc"><table id="subs"></table></div>
 <div class="modonly" style="margin-top:10px"><button class="p" id="close" onclick="revealBtn()">Reveal highest scoring word</button> <button id="nxt" onclick="nextTurn()">Next turn</button></div></div>
 <details class="card modonly"><summary>Setup</summary><div style="margin-top:8px">
 <div class="mut">CSW24 is built in on the server.</div><div style="margin-top:10px"><b>Players</b> <span class="mut" id="pc"></span><div class="mut">One name per line, 1 to 30 players. Participants pick from this list when they join.</div><textarea id="pl" style="height:120px"></textarea><div class="row" style="margin-top:6px;align-items:center"><button id="psave" onclick="savePlayers()" style="flex:0 0 auto">Save players</button><span class="mut" id="pm"></span></div></div>
+<div style="margin-top:10px"><b>Joined players</b> <span class="mut" id="jc"></span><div class="mut">Release a name if someone lost their device or joined by mistake.</div><div id="jl" style="margin-top:6px"></div></div>
 <div class="row" style="margin-top:8px;align-items:center"><label>Min vowels &amp; consonants per rack <select id="minv" onchange="act('minv',{v:+this.value})"><option>1</option><option>2</option><option>3</option></select></label>
 <label><input type="checkbox" id="hide" onchange="act('hide',{v:this.checked})"> Hide players’ own scores until reveal</label></div>
 </div></details>
@@ -69,6 +74,7 @@ textarea{width:100%;height:150px;font:12px monospace}
 <textarea id="tsv" readonly></textarea><div style="margin-top:6px"><button onclick="copyTsv()">Copy to clipboard</button> <span class="mut" id="cm">Paste into Student Submissions Log at A3.</span></div></div>
 </div>
 
+<div id="cf" class="ov hide"><div class="card" style="max-width:380px;width:100%"><h2>Submit this word?</h2><div id="cft" style="font-size:22px;font-weight:800"></div><div class="mut" id="cfd" style="margin:6px 0 14px"></div><button class="p" onclick="doSubmit()">Yes, submit (Enter)</button> <button onclick="closeCf()">No, keep editing (Esc)</button></div></div>
 <div id="setup" class="ov hide"><div class="card" style="max-width:470px;width:100%;max-height:92vh;overflow:auto"><h2>Set up the game</h2>
 <div class="mut" style="margin-bottom:8px">Moderator: enter your PIN, the number of players and their names. Players: the moderator is setting up; this page switches to the join screen by itself.</div>
 <div class="row"><input type="password" id="spin" placeholder="Moderator PIN"></div>
@@ -107,17 +113,22 @@ const PREM={};
 [["TW","0,0 0,7 0,14 7,0 7,14 14,0 14,7 14,14"],["DW","1,1 2,2 3,3 4,4 1,13 2,12 3,11 4,10 10,4 11,3 12,2 13,1 10,10 11,11 12,12 13,13 7,7"],["TL","1,5 1,9 5,1 5,5 5,9 5,13 9,1 9,5 9,9 9,13 13,5 13,9"],["DL","0,3 0,11 2,6 2,8 3,0 3,7 3,14 6,2 6,6 6,8 6,12 7,3 7,11 8,2 8,6 8,8 8,12 11,0 11,7 11,14 12,6 12,8 14,3 14,11"]].forEach(([t,s])=>s.split(" ").forEach(p=>{const[r,c]=p.split(",");PREM[r*15+ +c]=t}));
 const idx=(r,c)=>r*15+c,KM="dup.me3";
 let S=null,ME=null,es=null,recv=0,armed=false;
+let TOK="";try{TOK=localStorage.getItem("dup.tok")||"";if(TOK.length<8){TOK=Math.random().toString(36).slice(2)+Date.now().toString(36)+Math.random().toString(36).slice(2);localStorage.setItem("dup.tok",TOK)}}catch(e){TOK=TOK||Math.random().toString(36).slice(2)+Date.now().toString(36)}
+async function rel(i){await act("release",{who:S.names[i]})}
 const msg=(t,c)=>{$("msg").textContent=t||"";$("msg").className=c||"mut"};
 const je=t=>{$("je").textContent=t};
-async function act(a,x){try{const r=await fetch("/act",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({a,name:ME&&ME.name,pin:ME&&ME.pin},x||{}))});return await r.json()}catch(e){return{ok:false,msg:"Network problem. Try again."}}}
+async function act(a,x){try{const r=await fetch("/act",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({a,name:ME&&ME.name,pin:ME&&ME.pin,tok:TOK},x||{}))});return await r.json()}catch(e){return{ok:false,msg:"Network problem. Try again."}}}
 async function submitMove(){const r=await act("submit",{word:$("w").value,from:$("f").value,to:$("t").value});msg(r.msg,!r.ok||r.warn?"bad":"ok")}
 const revealBtn=()=>act("reveal"),nextTurn=()=>act("next"),restartTimer=()=>act("restart");
-async function newGame(){const b=$("ng");if(!armed){armed=true;b.textContent="Click again to confirm reset";b.classList.add("p");setTimeout(()=>{armed=false;b.textContent="Reset game";b.classList.remove("p")},4000);return}
- armed=false;b.textContent="Reset game";b.classList.remove("p");await act("reset");["w","f","t"].forEach(i=>$(i).value="");tab(0);msg("Game reset.","ok")}
+async function newGame(){const b=$("ng");if(!armed){armed=true;b.textContent="Click again to confirm reset";b.classList.add("p");setTimeout(()=>{armed=false;b.textContent="Restart game";b.classList.remove("p")},4000);return}
+ armed=false;b.textContent="Restart game";b.classList.remove("p");await act("reset");["w","f","t"].forEach(i=>$(i).value="");tab(0);msg("Game reset.","ok")}
+let armedN=false;
+async function newPlayers(){const b=$("nw");if(!armedN){armedN=true;b.textContent="Click again: erases everything";b.classList.add("p");setTimeout(()=>{armedN=false;b.textContent="Start new game";b.classList.remove("p")},4000);return}
+ armedN=false;b.textContent="Start new game";b.classList.remove("p");await act("newgame");["w","f","t"].forEach(i=>$(i).value="");tab(0)}
 function connect(){if(es)es.close();if(!ME)return;
- es=new EventSource("/events?"+(ME.role==="mod"?"role=mod&pin="+encodeURIComponent(ME.pin):"name="+encodeURIComponent(ME.name)));
+ es=new EventSource("/events?"+(ME.role==="mod"?"role=mod&pin="+encodeURIComponent(ME.pin)+(ME.name?"&name="+encodeURIComponent(ME.name):""):"name="+encodeURIComponent(ME.name)+"&tok="+encodeURIComponent(TOK)));
  es.onmessage=e=>{S=JSON.parse(e.data);recv=Date.now();render()};
- es.addEventListener("denied",()=>{es.close();ME=null;try{localStorage.removeItem(KM)}catch(e){}je("Wrong moderator PIN.");render()});
+ es.addEventListener("denied",e=>{es.close();ME=null;S=null;try{localStorage.removeItem(KM)}catch(x){}const m={pin:"Wrong moderator PIN.",taken:"That name is already taken by another device. Ask the moderator to release it.","switch":"This device has already joined as another player.",released:"The moderator released your name. Please rejoin.",name:"Name not found. Pick your name again."};je(m[e.data]||"Could not join.");render()});
  es.onerror=()=>{if($("hd"))$("hd").textContent="Reconnecting…"}}
 function joinP(){const n=$("jn").value;if(!n)return je("Pick your name.");ME={role:"player",name:n};try{localStorage.setItem(KM,JSON.stringify(ME))}catch(e){}je("");connect();render()}
 function joinM(){const p=$("pin").value.trim();if(!p)return je("Enter the moderator PIN.");ME={role:"mod",pin:p,name:$("mp").value||null};try{localStorage.setItem(KM,JSON.stringify(ME))}catch(e){}je("");connect();render()}
@@ -125,33 +136,121 @@ function signOut(){if(es)es.close();ME=null;S=null;try{localStorage.removeItem(K
 const tile=(ch,b,x)=>'<b class="t '+(b?"bl ":"")+(x||"")+'">'+(ch==="?"?"":ch)+"<sub>"+(b?0:VAL[ch])+"</sub></b>";
 function tab(i){[0,1].forEach(k=>{$("v"+k).classList.toggle("hide",k!==i);$("tab"+k).classList.toggle("on",k===i)})}
 function copyTsv(){const ta=$("tsv");ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}$("cm").textContent=ok?"Copied.":"Press Ctrl/Cmd+C to copy the selected text."}
+
+function parse(s){const m=/^\s*([A-Oa-o])\s*(\d{1,2})\s*$/.exec(s||"");if(!m)return null;const c=m[1].toUpperCase().charCodeAt(0)-65,r=+m[2]-1;return r>=0&&r<15?{r,c}:null}
+const cs=(r,c)=>String.fromCharCode(65+c)+(r+1);
+function evaluate(word,f,t){
+ const E=m=>({ok:false,score:0,err:m});
+ word=(word||"").toUpperCase().replace(/[^A-Z]/g,"");
+ if(word.length<2)return E("Enter a word of 2 or more letters.");
+ const a=parse(f),b=parse(t);if(!a||!b)return E("Coordinates must look like H8 (column A–O, row 1–15).");
+ let dr=0,dc=0;
+ if(a.r===b.r&&b.c>a.c)dc=1;else if(a.c===b.c&&b.r>a.r)dr=1;else return E("From and To must share a row or column, with From first.");
+ const len=Math.max(b.r-a.r,b.c-a.c)+1;
+ if(len!==word.length)return E("Span is "+len+" squares but the word has "+word.length+" letters.");
+ const B=S.board,rack=S.rack.slice(),pl=[],used=[];
+ for(let i=0;i<len;i++){const r=a.r+dr*i,c=a.c+dc*i,cell=B[idx(r,c)],ch=word[i];
+  if(cell){if(cell.ch!==ch)return E("Square "+cs(r,c)+" already holds "+cell.ch+", not "+ch+".")}
+  else{let k=rack.indexOf(ch),bl=false;if(k<0){k=rack.indexOf("?");bl=true}if(k<0)return E("Your rack has no "+ch+".");rack.splice(k,1);used.push(bl?"?":ch);pl.push({r,c,ch,b:bl})}}
+ const occ=(r,c)=>r>=0&&c>=0&&r<15&&c<15&&B[idx(r,c)];
+ if(occ(a.r-dr,a.c-dc)||occ(b.r+dr,b.c+dc))return E("The word runs into neighbouring tiles; include them in the word and span.");
+ if(!pl.length)return E("The play uses no tiles from the rack.");
+ const empty=B.every(x=>!x);
+ if(empty){if(!pl.some(p=>p.r===7&&p.c===7))return E("The first word must cover the centre square H8.")}
+ else if(pl.length===len&&!pl.some(p=>occ(p.r+1,p.c)||occ(p.r-1,p.c)||occ(p.r,p.c+1)||occ(p.r,p.c-1)))return E("The word must connect to tiles on the board.");
+ const T=B.slice();pl.forEach(p=>T[idx(p.r,p.c)]={ch:p.ch,b:p.b});
+ const ns=new Set(pl.map(p=>idx(p.r,p.c)));
+ const run=(r,c,dr,dc)=>{while(r-dr>=0&&c-dc>=0&&T[idx(r-dr,c-dc)]){r-=dr;c-=dc}const o=[];while(r<15&&c<15&&T[idx(r,c)]){o.push([r,c]);r+=dr;c+=dc}return o};
+ const sc=cells=>{let s=0,m=1,w="";for(const[r,c]of cells){const x=T[idx(r,c)];w+=x.ch;let v=x.b?0:VAL[x.ch];const k=idx(r,c);if(ns.has(k)){const p=PREM[k];if(p==="DL")v*=2;if(p==="TL")v*=3;if(p==="DW")m*=2;if(p==="TW")m*=3}s+=v}return{w,s:s*m}};
+ const words=[sc(run(a.r,a.c,dr,dc))];
+ pl.forEach(p=>{const cl=run(p.r,p.c,dc,dr);if(cl.length>1)words.push(sc(cl))});
+ const bad=DICT.size?words.filter(x=>!DICT.has(x.w)).map(x=>x.w):[];
+ const tilePts=words.reduce((s,x)=>s+x.s,0),bingo=pl.length===7;
+ return{ok:true,valid:!bad.length,bad,words,tilePts,bingo,score:bad.length?0:tilePts+(bingo?50:0),pl,used,coord:cs(a.r,a.c)+"-"+cs(b.r,b.c),word}}
+
+const DICT=new Set();let PLC=null,TIP=null,lastTurn=null,pendBlank=-1;
+const canPlay=()=>!!(ME&&ME.name&&S&&!S.over&&S.phase==="play");
+const okp=(r,c)=>r>=0&&c>=0&&r<15&&c<15;
+function layout(typed){const P=PLC;typed=typed||P.typed;const d=P.dir?[1,0]:[0,1],B=S.board;let r=P.r,c=P.c;
+ if(!typed.length)return{cells:[],next:{r,c}};
+ while(okp(r-d[0],c-d[1])&&B[idx(r-d[0],c-d[1])]){r-=d[0];c-=d[1]}
+ const cells=[];const run=()=>{while(okp(r,c)&&B[idx(r,c)]){cells.push({r,c,ch:B[idx(r,c)].ch,b:B[idx(r,c)].b});r+=d[0];c+=d[1]}};
+ for(const t of typed){run();if(!okp(r,c))return{over:true};cells.push({r,c,ch:t.ch,b:t.b,n:1});r+=d[0];c+=d[1]}
+ run();return{cells,next:okp(r,c)?{r,c}:null}}
+function hint(t){$("hint").textContent=t}
+function typeLetter(i,ch,b){if(!canPlay()||!PLC)return hint("Click a square on the board first.");
+ const t=PLC.typed.concat([{i,ch,b}]);if(layout(t).over)return hint("No room: the word would run off the board.");PLC.typed=t;upd()}
+function keyLetter(L){const used=new Set(PLC.typed.map(t=>t.i));let i=S.rack.findIndex((x,k)=>x===L&&!used.has(k)),b=false;
+ if(i<0){i=S.rack.findIndex((x,k)=>x==="?"&&!used.has(k));b=true}
+ if(i<0)return hint("No "+L+" left in your rack.");typeLetter(i,L,b)}
+function tapTile(i){if(!canPlay())return;if(!PLC)return hint("Click a square on the board first.");if(PLC.typed.some(t=>t.i===i))return;
+ if(S.rack[i]==="?"){pendBlank=i;$("bp").classList.remove("hide");return}typeLetter(i,S.rack[i],false)}
+function pickBlank(L){$("bp").classList.add("hide");if(pendBlank>=0)typeLetter(pendBlank,L,true);pendBlank=-1}
+function undoT(){if(PLC&&PLC.typed.length){PLC.typed.pop();upd()}}
+function clearP(){PLC=null;pendBlank=-1;$("bp").classList.add("hide");upd()}
+function sq(r,c){if(!canPlay())return;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+ if(PLC&&PLC.r===r&&PLC.c===c){const old=PLC.dir;PLC.dir=old^1;if(PLC.typed.length&&layout().over){PLC.dir=old;return hint("Cannot flip direction: no room.")}}
+ else PLC={r,c,dir:0,typed:[]};upd()}
+function upd(){const L=PLC&&layout();TIP=null;
+ if(L&&L.cells&&L.cells.length){const w=L.cells.map(x=>x.ch).join(""),a=L.cells[0],z=L.cells[L.cells.length-1],f=cs(a.r,a.c),t=cs(z.r,z.c);
+  $("w").value=w;$("f").value=f;$("t").value=t;$("sumv").textContent=w+" · "+f+(PLC.dir?" ↓ ":" → ")+t;
+  const r=evaluate(w,f,t);TIP=r.ok?{w:r.word,pts:r.tilePts+(r.bingo?50:0),det:r.words.map(x=>x.w+" "+x.s).join(" · "),bingo:r.bingo,multi:r.words.length>1}:{err:r.err}}
+ else{["w","f","t"].forEach(i=>{$(i).value=""});$("sumv").textContent="Click a square on the board to start."}
+ hint("Click a square, then type or tap your tiles. Click the same square again to flip direction. Enter = submit. Scores shown assume every word is valid; invalid words score 0.");
+ drawBoard();drawRack()}
+function drawBoard(){const rev=S.phase==="rev",pl=canPlay(),prov={},mine={};if(rev&&S.best)S.best.pl.forEach(p=>prov[idx(p.r,p.c)]=p);
+ const L=PLC&&pl?layout():null;let cur=null;
+ if(L&&L.cells)L.cells.forEach(x=>{if(x.n)mine[idx(x.r,x.c)]=x});
+ if(PLC&&pl)cur=PLC.typed.length?(L&&L.next):{r:PLC.r,c:PLC.c};
+ let h="<i></i>";for(let c=0;c<15;c++)h+="<i>"+String.fromCharCode(65+c)+"</i>";
+ for(let r=0;r<15;r++){h+="<i>"+(r+1)+"</i>";for(let c=0;c<15;c++){const k=idx(r,c),x=S.board[k]||mine[k]||prov[k],p=PREM[k],cls=S.board[k]?"":mine[k]?"mine":prov[k]?"prov":"";
+  h+='<div class="c '+(p||"")+'" data-k="'+k+'" onclick="sq('+r+","+c+')">'+(x?tile(x.ch,x.b,cls):(k===112?"★":p||""))+(cur&&cur.r===r&&cur.c===c?'<span class="arr">'+(PLC.dir?"↓":"→")+"</span>":"")+"</div>"}}
+ $("board").innerHTML='<div class="b">'+h+'<div id="tip" class="tip hide"></div></div>';
+ if(TIP&&pl&&L&&L.cells.length){const bd=$("board").firstChild,el=bd.querySelector('[data-k="'+idx(L.cells[0].r,L.cells[0].c)+'"]'),tp=$("tip");
+  tp.innerHTML=TIP.err?'<span style="opacity:.85">'+esc(TIP.err)+"</span>":"<b>"+TIP.w+"</b> · "+TIP.pts+" pts"+(TIP.bingo?" (bingo)":"")+(TIP.multi?'<div style="opacity:.75;font-size:11px">'+TIP.det+"</div>":"");
+  tp.classList.remove("hide");let lf=el.offsetLeft,tp2=el.offsetTop-tp.offsetHeight-6;if(tp2<0)tp2=el.offsetTop+el.offsetHeight+6;if(lf+tp.offsetWidth>bd.clientWidth)lf=bd.clientWidth-tp.offsetWidth;tp.style.left=Math.max(0,lf)+"px";tp.style.top=tp2+"px"}}
+function drawRack(){const used=new Set(PLC?PLC.typed.map(t=>t.i):[]),pl=canPlay();
+ $("rack").innerHTML=S.rack.map((t,i)=>'<b class="t'+(t==="?"?" bl":"")+(used.has(i)?" used":"")+'"'+(pl?' onclick="tapTile('+i+')" style="cursor:pointer"':"")+">"+(t==="?"?"":t)+"<sub>"+VAL[t]+"</sub></b>").join("")||'<span class="mut">—</span>'}
+function askSubmit(){if(!canPlay())return;if(!PLC||!PLC.typed.length||!TIP)return hint("Place your word on the board first.");
+ if(TIP.err)return hint("This placement is not legal yet: "+TIP.err);
+ const had=S.rows.some(x=>x.n===ME.name);
+ $("cft").textContent=TIP.w+" · "+TIP.pts+" pts";
+ $("cfd").textContent=$("f").value+(PLC.dir?" ↓ ":" → ")+$("t").value+". The score assumes every word is valid; invalid words score 0."+(had?" This replaces your earlier word this turn.":"");
+ $("cf").classList.remove("hide")}
+function closeCf(){$("cf").classList.add("hide")}
+function doSubmit(){closeCf();submitMove()}
+document.addEventListener("keydown",e=>{if($("cf").classList.contains("hide"))return;e.stopImmediatePropagation();e.preventDefault();if(e.key==="Enter")doSubmit();else if(e.key==="Escape")closeCf()},true);
+document.addEventListener("keydown",e=>{const t=e.target&&e.target.tagName;if(t==="INPUT"||t==="TEXTAREA"||t==="SELECT"||e.ctrlKey||e.metaKey||e.altKey||!canPlay()||!PLC)return;
+ if(/^[a-zA-Z]$/.test(e.key)){e.preventDefault();keyLetter(e.key.toUpperCase())}
+ else if(e.key==="Backspace"){e.preventDefault();undoT()}else if(e.key==="Escape")clearP();
+ else if(e.key==="Enter"&&t!=="BUTTON"&&PLC.typed.length){e.preventDefault();askSubmit()}});
+(()=>{$("bpl").innerHTML="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(l=>'<button onclick="pickBlank(\''+l+'\')" style="padding:4px 8px;margin:2px">'+l+"</button>").join("")})();
 function render(){
  const needSetup=!ME&&CONF===false;
  $("setup").classList.toggle("hide",!needSetup);$("join").classList.toggle("hide",!!ME||needSetup||CONF===null);
  if(!ME||!S){$("hd").textContent=(ME||CONF===null)?"Connecting…":"";return}
+ if(S.configured===false){CONF=false;signOut();return}
  const mod=ME.role==="mod",rev=S.phase==="rev";
  if(!S.names){$("hd").textContent="Server is out of date: upload the new server.js to GitHub.";return}
  if(JSON.stringify(S.names)!==JSON.stringify(NAMES))fillNames(S.names);
  if(ME.name&&!S.names.includes(ME.name)){if(mod)ME.name=null;else{signOut();je("Your name is no longer on the player list. Please rejoin.");return}}
  document.body.classList.toggle("plays",!!ME.name);
  const ns=JSON.stringify(S.names);if(mod&&ns!==lastNames&&document.activeElement!==$("pl")){$("pl").value=S.names.join("\n");lastNames=ns}
- $("pc").textContent="("+S.names.length+" players)";$("pl").disabled=S.locked;$("psave").disabled=S.locked;
+ $("pc").textContent="("+S.names.length+" players)";
+ if(mod){const cl=new Set(S.claimed||[]);$("jc").textContent="("+cl.size+" of "+S.names.length+")";$("jl").innerHTML=S.names.map((n,i)=>'<div class="row" style="align-items:center;margin-bottom:4px"><span style="flex:1">'+esc(n)+'</span><span class="mut" style="flex:1">'+(cl.has(n)?"joined":"not joined")+'</span>'+(cl.has(n)&&n!==ME.name?'<button style="flex:0 0 auto" onclick="rel('+i+')">Release</button>':"")+"</div>").join("")}
+$("pl").disabled=S.locked;$("psave").disabled=S.locked;
  if(S.locked)$("pm").textContent="Locked after the first reveal. Reset the game to change players.";else if($("pm").textContent.startsWith("Locked"))$("pm").textContent="";
  document.body.classList.toggle("ismod",mod);
  $("hd").textContent=(S.over?"Game complete":"Turn "+S.turn+" of "+S.max+" · "+S.bag+" tiles in bag"+(rev?" · word revealed":""))+" · "+(mod?"Moderator"+(ME.name?" and player "+ME.name:"")+" · online ("+S.online.length+"/"+NAMES.length+"): "+(S.online.join(", ")||"none"):ME.name);
  $("me").textContent=ME.name?"Playing as "+ME.name:"";
  $("minv").value=S.minV;$("hide").checked=S.hide;
- const prov={};if(rev&&S.best)S.best.pl.forEach(p=>prov[idx(p.r,p.c)]=p);
- let h="<i></i>";for(let c=0;c<15;c++)h+="<i>"+String.fromCharCode(65+c)+"</i>";
- for(let r=0;r<15;r++){h+="<i>"+(r+1)+"</i>";for(let c=0;c<15;c++){const k=idx(r,c),x=S.board[k]||prov[k],p=PREM[k];
-  h+='<div class="c '+(p||"")+'">'+(x?tile(x.ch,x.b,prov[k]&&!S.board[k]?"prov":""):(k===112?"★":p||""))+"</div>"}}
- $("board").innerHTML='<div class="b">'+h+"</div>";
- $("rack").innerHTML=S.rack.map(t=>tile(t,t==="?")).join("")||'<span class="mut">—</span>';
+ if(S.turn!==lastTurn){lastTurn=S.turn;PLC=null;TIP=null;pendBlank=-1;["w","f","t"].forEach(i=>{$(i).value=""});$("sumv").textContent="Click a square on the board to start."}
+ drawBoard();drawRack();
  $("rinfo").textContent=S.refresh?"Rack was auto-refreshed "+S.refresh+"× to meet the vowel/consonant minimum.":"";
- $("best").textContent=!(mod||rev)?"Hidden until the moderator reveals it":!S.best?"—":S.best.word+" · "+S.best.pts+" pts";
+ $("best").textContent=!(mod||rev)?"Hidden until the moderator reveals it":S.mh?"Hidden until you submit your word":!S.best?"—":S.best.word+" · "+S.best.pts+" pts";
  $("bl").textContent=mod&&!rev?"Best word so far (moderator only)":"Highest scoring word";
  let t="<tr><th>Name</th><th>Word</th><th>Score</th></tr>";
- S.rows.forEach(x=>{const sc=S.hide&&!mod&&!rev?"submitted":x.eff>0?x.eff:'<span class="bad">0 (invalid'+(x.bad.length?": "+x.bad.join(", "):"")+")</span>";t+="<tr><td>"+esc(x.n)+"</td><td>"+x.word+"</td><td>"+sc+"</td></tr>"});
+ S.rows.forEach(x=>{const sc=x.hid||S.hide&&!mod&&!rev?"submitted":x.eff>0?x.eff:'<span class="bad">0 (invalid'+(x.bad.length?": "+x.bad.join(", "):"")+")</span>";t+="<tr><td>"+esc(x.n)+"</td><td>"+(x.hid?"•••":x.word)+"</td><td>"+sc+"</td></tr>"});
  $("subs").innerHTML=S.rows.length?t:'<tr><td class="mut">'+(mod||rev?"No submissions yet this turn.":"You have not submitted a word this turn.")+"</td></tr>";
  $("go").disabled=S.over||rev;$("close").disabled=S.over||rev;$("nxt").disabled=S.over||!rev;
  const tot=S.masters.reduce((s,m)=>s+m.score,0);
