@@ -20,17 +20,17 @@ function persist(){try{fs.writeFileSync(FILE,JSON.stringify(S))}catch(e){}}
 function save(){persist()}function render(){}function msg(){}
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 function fresh(mod){const bag=[];for(const k in DIST)for(let i=0;i<DIST[k];i++)bag.push(k);shuffle(bag);
- S={mod:mod||null,gid:Date.now(),phase:"play",tStart:Date.now(),turn:1,max:15,bag,leave:[],rack:[],board:Array(225).fill(null),subs:{},log:[],masters:[],over:false,minV:1,hide:false,refresh:0};dealRack()}
+ S={mod:mod||null,gid:Date.now(),phase:"play",tStart:Date.now(),turn:1,max:34,bag,leave:[],rack:[],board:Array(225).fill(null),subs:{},log:[],masters:[],over:false,minV:1,hide:false,refresh:0};dealRack()}
 function okRack(r){const m=S.minV;if(r.length<2*m)return true;const v=r.filter(x=>"AEIOU".includes(x)).length,c=r.filter(x=>x!=="?"&&!"AEIOU".includes(x)).length;return v>=m&&c>=m}
 function dealRack(){let rack=S.leave.slice();S.leave=[];S.refresh=0;
  const fill=()=>{while(rack.length<7&&S.bag.length)rack.push(S.bag.pop())};fill();
  for(let t=0;t<500&&!okRack(rack)&&S.bag.length>0;t++){S.bag.push(...rack);shuffle(S.bag);rack=[];fill();S.refresh++}
  S.rack=rack.sort();S.tStart=Date.now()}
-function ranked(){const L=[];NAMES.forEach((n,i)=>{const s=subs()[n];if(!s||s.turn!==S.turn||s.gid!==S.gid)return;const res=evaluate(s.word,s.from,s.to);L.push({n,i,s,res,eff:res.ok&&res.valid&&!s.x?res.score:0})});
+function ranked(){const L=[];NAMES.forEach((n,i)=>{const s=subs()[n];if(!s||s.turn!==S.turn||s.gid!==S.gid)return;const res=evaluate(s.word,s.from,s.to,s.blanks);L.push({n,i,s,res,eff:res.ok&&res.valid&&!s.x?res.score:0})});
  let best=null;L.forEach(x=>{if(x.eff>0&&(!best||x.eff>best.eff||(x.eff===best.eff&&x.s.t<best.s.t)))best=x});return{L,best}}
 function parse(s){const m=/^\s*([A-Oa-o])\s*(\d{1,2})\s*$/.exec(s||"");if(!m)return null;const c=m[1].toUpperCase().charCodeAt(0)-65,r=+m[2]-1;return r>=0&&r<15?{r,c}:null}
 const cs=(r,c)=>String.fromCharCode(65+c)+(r+1);
-function evaluate(word,f,t){
+function evaluate(word,f,t,fb){
  const E=m=>({ok:false,score:0,err:m});
  word=(word||"").toUpperCase().replace(/[^A-Z]/g,"");
  if(word.length<2)return E("Enter a word of 2 or more letters.");
@@ -42,7 +42,7 @@ function evaluate(word,f,t){
  const B=S.board,rack=S.rack.slice(),pl=[],used=[];
  for(let i=0;i<len;i++){const r=a.r+dr*i,c=a.c+dc*i,cell=B[idx(r,c)],ch=word[i];
   if(cell){if(cell.ch!==ch)return E("Square "+cs(r,c)+" already holds "+cell.ch+", not "+ch+".")}
-  else{let k=rack.indexOf(ch),bl=false;if(k<0){k=rack.indexOf("?");bl=true}if(k<0)return E("Your rack has no "+ch+".");rack.splice(k,1);used.push(bl?"?":ch);pl.push({r,c,ch,b:bl})}}
+  else{let k=-1,bl=false;if(fb&&fb.includes(i)){k=rack.indexOf("?");bl=true;if(k<0)return E("No blank tile left for "+ch+".")}else{k=rack.indexOf(ch);if(k<0){k=rack.indexOf("?");bl=true}if(k<0)return E("Your rack has no "+ch+".")}rack.splice(k,1);used.push(bl?"?":ch);pl.push({r,c,ch,b:bl})}}
  const occ=(r,c)=>r>=0&&c>=0&&r<15&&c<15&&B[idx(r,c)];
  if(occ(a.r-dr,a.c-dc)||occ(b.r+dr,b.c+dc))return E("The word runs into neighbouring tiles; include them in the word and span.");
  if(!pl.length)return E("The play uses no tiles from the rack.");
@@ -70,28 +70,37 @@ function nextTurn(){
   const lv=S.rack.slice();best.res.used.forEach(u=>lv.splice(lv.indexOf(u),1));S.leave=lv}
  else{S.masters.push({turn:S.turn,rack:rackStr,word:"(no valid play)",coords:"",score:0});S.bag.push(...S.rack);shuffle(S.bag);S.leave=[]}
  S.subs={};S.phase="play";S.turn++;
- if(S.turn>S.max||(!S.bag.length&&!S.leave.length)){S.over=true;S.rack=[]}else dealRack();
+ if(S.turn>S.max){S.over=true;S.rack=[]}else{dealRack();if(!S.rack.length)S.over=true}
  save();render();msg("")}
 
-const _fresh=fresh;fresh=function(m){const old=S&&S.names,oc=S&&S.configured;_fresh(m);S.names=old&&old.length?old:DEFAULT_NAMES.slice();S.configured=!!oc;NAMES=S.names};
-try{S=JSON.parse(fs.readFileSync(FILE,"utf8"));if(!S||!S.board)throw 0;if(!S.names||!S.names.length)S.names=DEFAULT_NAMES.slice();NAMES=S.names}catch(e){S=undefined;fresh();persist()}
+const _fresh=fresh;fresh=function(m){const old=S&&S.names,oc=S&&S.configured,ocl=S&&S.claims;_fresh(m);S.names=old&&old.length?old:DEFAULT_NAMES.slice();S.configured=!!oc;S.claims=ocl||{};NAMES=S.names};
+try{S=JSON.parse(fs.readFileSync(FILE,"utf8"));if(!S||!S.board)throw 0;if(!S.names||!S.names.length)S.names=DEFAULT_NAMES.slice();S.claims=S.claims||{};NAMES=S.names}catch(e){S=undefined;fresh();persist()}
+function computeFinal(){const tot=S.masters.reduce((a,m)=>a+m.score,0);
+ const st=NAMES.map(n=>{const r=S.log.filter(l=>l.name===n);return{name:n,total:r.reduce((a,l)=>a+l.total,0),moves:r.length,bingos:r.filter(l=>l.bingo).length}}).sort((a,b)=>b.total-a.total);
+ let rank=0,prev=null;st.forEach((x,i)=>{if(x.total!==prev){rank=i+1;prev=x.total}x.rank=rank;x.pct=tot?Math.round(1000*x.total/tot)/10:0});
+ st.forEach(x=>x.tied=st.filter(y=>y.total===x.total).length>1);
+ const reason=S.turn>S.max?"turns":(!S.bag.length&&!S.leave.length&&S.rack.length===0&&S.masters.length&&S.masters[S.masters.length-1].word!=="(no valid play)"?"tiles":"moderator");
+ return{master:tot,turns:S.masters.length,reason,max:S.max,rows:st.filter(x=>x.rank<=3&&x.total>0)}}
 const clients=new Set();
-function view(c,R){const mod=c.mod,rev=S.phase==="rev",b=R.best;
- const rows=R.L.filter(x=>mod||rev||x.n===c.name).map(x=>({n:x.n,word:x.res.word,eff:x.eff,bad:x.res.bad||[]}));
+function view(c,R){const mod=c.mod,rev=S.phase==="rev";let b=R.best;
+ const hideM=!!(mod&&c.name&&!rev&&!S.over&&NAMES.includes(c.name)&&!R.L.some(x=>x.n===c.name));if(hideM)b=null;
+ const rows=R.L.filter(x=>mod||rev||x.n===c.name).map(x=>hideM?{n:x.n,word:"",eff:0,bad:[],hid:true}:{n:x.n,word:x.res.word,eff:x.eff,bad:x.res.bad||[]});
  const v={turn:S.turn,max:S.max,phase:S.phase,over:S.over,bag:S.bag.length,rack:S.rack,board:S.board,minV:S.minV,hide:S.hide,refresh:S.refresh,rows,
-  best:b&&(mod||rev)?{word:b.res.word,pts:b.eff,pl:b.res.pl,name:b.n}:null,masters:S.masters,log:S.log,names:NAMES,locked:S.log.length>0,configured:!!S.configured};
- if(mod){v.left=Math.max(0,180-(Date.now()-S.tStart)/1000);v.online=[...new Set([...clients].filter(x=>!x.mod&&x.name).map(x=>x.name))]}
+  best:b&&(mod||rev)?{word:b.res.word,pts:b.eff,pl:b.res.pl,name:b.n}:null,masters:S.masters,log:S.log,names:NAMES,locked:S.log.length>0,configured:!!S.configured,sets:S.sets||1};
+ if(S.over){v.final=computeFinal();if(!mod)v.log=[]}
+ v.mh=hideM;if(mod){v.claimed=Object.keys(S.claims);v.left=Math.max(0,180-(Date.now()-S.tStart)/1000);v.online=[...new Set([...clients].filter(x=>!x.mod&&x.name).map(x=>x.name))]}
  return v}
 function broadcast(){const R=ranked();for(const c of clients)c.res.write("data: "+JSON.stringify(view(c,R))+"\n\n")}
 function act(b){
  const mod=String(b.pin||"")===PIN;
  if(b.a==="submit"){
   if(!NAMES.includes(b.name))return{ok:false,msg:"Unknown player. Rejoin and pick your name."};
+  const own=S.claims[b.name];if(!own||!(own===String(b.tok||"")||(own==="mod"&&mod)))return{ok:false,msg:"You have not joined as this player. Rejoin from the join screen."};
   if(S.over)return{ok:false,msg:"Game is complete."};
   if(S.phase==="rev")return{ok:false,msg:"The word has been revealed. Wait for the next turn."};
-  const r=evaluate(String(b.word||""),String(b.from||""),String(b.to||""));
+  const r=evaluate(String(b.word||""),String(b.from||""),String(b.to||""),b.blanks);
   if(!r.ok)return{ok:false,msg:r.err};
-  S.subs[b.name]={i:NAMES.indexOf(b.name),turn:S.turn,gid:S.gid,word:r.word,from:String(b.from).trim().toUpperCase(),to:String(b.to).trim().toUpperCase(),t:Date.now()};
+  S.subs[b.name]={i:NAMES.indexOf(b.name),turn:S.turn,gid:S.gid,word:r.word,blanks:(Array.isArray(b.blanks)?b.blanks.filter(Number.isInteger).slice(0,15):[]),from:String(b.from).trim().toUpperCase(),to:String(b.to).trim().toUpperCase(),t:Date.now()};
   persist();
   if(S.hide)return{ok:true,msg:"Submitted. Scores are revealed when the turn closes."};
   return r.valid?{ok:true,msg:r.word+" scores "+r.score+(r.bingo?" (includes 50 bingo)":"")}:{ok:true,warn:true,msg:"Invalid: "+r.bad.join(", ")+" scores 0."}}
@@ -100,7 +109,9 @@ function act(b){
  else if(b.a==="next"){if(!S.over&&S.phase==="rev")nextTurn()}
  else if(b.a==="restart"){S.tStart=Date.now()}
  else if(b.a==="reset"){fresh()}
- else if(b.a==="newgame"){fresh();S.configured=false}
+ else if(b.a==="newgame"){fresh();S.configured=false;S.claims={}}
+ else if(b.a==="end"){if(!S.over){if(S.phase==="rev")nextTurn();if(!S.over){S.over=true;S.rack=[]}}}
+ else if(b.a==="release"){const w=String(b.who||"");delete S.claims[w];for(const c of [...clients])if(!c.mod&&c.name===w){c.res.write("event: denied\ndata: released\n\n");c.res.end();clients.delete(c)}}
  else if(b.a==="minv"){S.minV=[1,2,3].includes(+b.v)?+b.v:1}
  else if(b.a==="hide"){S.hide=!!b.v}
  else if(b.a==="players"){
@@ -108,7 +119,7 @@ function act(b){
   const seen=new Set(),list=[];
   for(let n of Array.isArray(b.names)?b.names:[]){n=String(n).replace(/[\u0000-\u001f<>&"]/g,"").replace(/\s+/g," ").trim().slice(0,30);if(n&&!seen.has(n.toLowerCase())){seen.add(n.toLowerCase());list.push(n)}}
   if(!list.length||list.length>30)return{ok:false,msg:"Enter between 1 and 30 unique names."};
-  S.names=NAMES=list;S.subs={};S.configured=true;persist();return{ok:true,msg:"Saved "+list.length+" players.",names:list}}
+  S.names=NAMES=list;S.subs={};S.configured=true;for(const k of Object.keys(S.claims))if(!list.includes(k))delete S.claims[k];persist();return{ok:true,msg:"Saved "+list.length+" players.",names:list}}
  persist();return{ok:true,msg:""}}
 const send=(res,code,type,body)=>{res.writeHead(code,{"Content-Type":type,"Cache-Control":"no-cache"});res.end(body)};
 http.createServer((req,res)=>{
@@ -116,7 +127,15 @@ http.createServer((req,res)=>{
  if(u.pathname==="/events"){
   const c={res,mod:u.searchParams.get("role")==="mod",name:u.searchParams.get("name")};
   res.writeHead(200,{"Content-Type":"text/event-stream","Cache-Control":"no-cache","Connection":"keep-alive","X-Accel-Buffering":"no"});
-  if((c.mod&&u.searchParams.get("pin")!==PIN)||(!c.mod&&!NAMES.includes(c.name))){res.write("event: denied\ndata: 1\n\n");return res.end()}
+  const tok=u.searchParams.get("tok")||"",deny=r=>{res.write("event: denied\ndata: "+r+"\n\n");return res.end()};
+  if(c.mod){if(u.searchParams.get("pin")!==PIN)return deny("pin");
+   for(const k of Object.keys(S.claims))if(S.claims[k]==="mod")delete S.claims[k];
+   if(c.name){if(!NAMES.includes(c.name))c.name=null;else if(S.claims[c.name])return deny("taken");else S.claims[c.name]="mod"}persist()}
+  else{if(!NAMES.includes(c.name)||tok.length<8)return deny("name");
+   const mine=Object.keys(S.claims).find(k=>S.claims[k]===tok);
+   if(mine&&mine!==c.name)return deny("switch");
+   if(S.claims[c.name]&&S.claims[c.name]!==tok)return deny("taken");
+   S.claims[c.name]=tok;persist()}
   clients.add(c);res.on("close",()=>{clients.delete(c);broadcast()});broadcast()}
  else if(u.pathname==="/act"&&req.method==="POST"){
   let d="";req.on("data",x=>{d+=x;if(d.length>1e5)req.destroy()});
